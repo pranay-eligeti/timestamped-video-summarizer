@@ -193,3 +193,29 @@ def test_cli_rejects_bad_video_url(capsys, tmp_path):
     path.write_text("One. Two.", "utf-8")
     assert s.main([str(path), "--video-url", "https://example.com/x"]) == 2
     assert "YouTube" in capsys.readouterr().err
+
+
+def test_invented_times_inside_generated_text_are_rejected():
+    chunk = [llm.Line("01:05", "We ship at 17:30 today.")]
+    accepted, rejected = llm.verify_points(
+        [{"time": "01:05", "point": "Said at 1:05: shipping is at 17:30."},
+         {"time": "01:05", "point": "At 59:59 the release was cancelled."}], chunk)
+    assert [p["point"] for p in accepted] == ["Said at 1:05: shipping is at 17:30."]
+    assert "cites a time" in rejected[0]["reason"]
+
+
+def test_summary_sentences_and_topics_with_invented_times_are_dropped():
+    reply = {"selected_ids": 5, "topics": ["caching", "the 12:34 outage"],
+             "summary": "Two fixes shipped. At 12:34 the site crashed."}
+    client = ScriptedClient([{"time": "01:05", "point": "Stale prices."}], reply)
+    result = llm.summarise([llm.Line("01:05", "Stale prices.")], client, 1)
+    assert result["summary"] == "Two fixes shipped."
+    assert result["topics"] == ["caching"]
+
+
+@pytest.mark.parametrize("summary", [None, "Everything broke at 09:09."])
+def test_unusable_summary_is_an_error(summary):
+    reply = {"selected_ids": [1], "summary": summary, "topics": []}
+    client = ScriptedClient([{"time": "01:05", "point": "Stale prices."}], reply)
+    with pytest.raises(llm.LLMError, match="no summary"):
+        llm.summarise([llm.Line("01:05", "Stale prices.")], client, 1)

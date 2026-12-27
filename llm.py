@@ -5,6 +5,7 @@ sentence number) from the lines it was shown; anything else is rejected.
 """
 from dataclasses import dataclass
 from datetime import datetime, timezone
+import http.client
 import json
 import math
 import os
@@ -91,7 +92,8 @@ class OllamaClient:
             result = json.loads(reply["message"]["content"])
             if not isinstance(result, dict):
                 raise ValueError("reply is not a JSON object")
-        except (urllib.error.URLError, OSError, ValueError, KeyError, TypeError) as exc:
+        except (urllib.error.URLError, http.client.HTTPException, OSError,
+                ValueError, KeyError, TypeError) as exc:
             elapsed = (time.perf_counter() - started) * 1000
             log_event(request_id, self.model, "error", elapsed, type(exc).__name__,
                       reply.get("prompt_eval_count"), reply.get("eval_count"))
@@ -144,9 +146,23 @@ def canonical_marker(value):
     return seconds
 
 
+CLOCK = re.compile(r"(?<![\d:])(?:\d{1,3}:)?\d{1,3}:[0-5]\d(?![\d:])")
+
+
+def source_times(lines):
+    """Clock times a generated sentence may mention: markers and quoted ones."""
+    return {canonical_marker(value) for line in lines
+            for value in [line.marker, *CLOCK.findall(line.text)]}
+
+
+def invented_times(text, known):
+    return [t for t in CLOCK.findall(text) if canonical_marker(t) not in known]
+
+
 def verify_points(raw_points, chunk):
     """Split model key points into accepted and rejected ones."""
     known = {canonical_marker(line.marker): line.marker for line in chunk}
+    times = source_times(chunk)
     accepted, rejected = [], []
     for item in raw_points if isinstance(raw_points, list) else []:
         point = " ".join(str(item.get("point", "")).split()) if isinstance(item, dict) else ""
@@ -158,6 +174,9 @@ def verify_points(raw_points, chunk):
         elif key is None or key not in known:
             rejected.append({"time": str(time_value), "point": point,
                              "reason": "timestamp not in the source chunk"})
+        elif invented_times(point, times):
+            rejected.append({"time": str(time_value), "point": point,
+                             "reason": "text cites a time not in the source chunk"})
         else:
             accepted.append({"marker": known[key], "point": point})
     return accepted, rejected
@@ -231,19 +250,28 @@ def summarise(lines, client, limit=8):
         "'summary': 3 to 5 sentences covering the whole transcript from start to "
         "end; 'topics': up to 6 short topic names."), REDUCE_SCHEMA)
     selection_fallback = False
+    selected, summary, topics = (reply.get(key) for key in
+                                 ("selected_ids", "summary", "topics"))
     if len(candidates) <= limit:
         ids = list(range(1, len(candidates) + 1))
     else:
-        ids = [i for i in dict.fromkeys(reply.get("selected_ids") or [])
-               if isinstance(i, int) and 1 <= i <= len(candidates)][:limit]
+        ids = [i for i in (selected if isinstance(selected, list) else [])
+               if isinstance(i, int) and 1 <= i <= len(candidates)]
+        ids = list(dict.fromkeys(ids))[:limit]
         if not ids:
             selection_fallback = True
             step = max(1, len(candidates) // limit)
             ids = list(range(1, len(candidates) + 1, step))[:limit]
-    summary = " ".join(str(reply.get("summary", "")).split())
+    # The summary has no marker to check, so drop sentences citing unknown times.
+    known = source_times(lines)
+    summary = " ".join(summary.split()) if isinstance(summary, str) else ""
+    summary = " ".join(sentence for sentence in re.split(r"(?<=[.!?]) ", summary)
+                       if not invented_times(sentence, known))
     if not summary:
-        raise LLMError("The model returned an empty summary")
-    topics = [" ".join(str(t).split()) for t in reply.get("topics") or []]
+        raise LLMError("The model returned no summary without invented times")
+    topics = [" ".join(str(t).split())
+              for t in (topics if isinstance(topics, list) else [])]
+    topics = [t for t in topics if not invented_times(t, known)]
     return {
         "key_points": [candidates[i - 1] for i in sorted(ids)],
         "summary": summary, "topics": [t for t in topics if t],
