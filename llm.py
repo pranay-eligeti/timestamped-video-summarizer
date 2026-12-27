@@ -163,12 +163,27 @@ def verify_points(raw_points, chunk):
     return accepted, rejected
 
 
-def _map_schema(limit):
-    return {"type": "object", "required": ["key_points"], "properties": {
-        "key_points": {"type": "array", "maxItems": limit, "items": {
-            "type": "object", "required": ["time", "point"],
-            "properties": {"time": {"type": "string"},
-                           "point": {"type": "string"}}}}}}
+def split_sections(lines, count):
+    """Cut lines into ``count`` consecutive sections of similar text length."""
+    count = max(1, min(count, len(lines)))
+    total = sum(len(line.text) for line in lines)
+    sections, current, used = [], [], 0
+    for index, line in enumerate(lines):
+        current.append(line)
+        used += len(line.text)
+        left = len(lines) - index - 1
+        needed = count - len(sections) - 1
+        if needed and (used >= total * (len(sections) + 1) / count or left == needed):
+            sections.append(current)
+            current = []
+    if current:
+        sections.append(current)
+    return sections
+
+
+MAP_SCHEMA = {
+    "type": "object", "required": ["time", "point"],
+    "properties": {"time": {"type": "string"}, "point": {"type": "string"}}}
 
 
 REDUCE_SCHEMA = {
@@ -180,40 +195,51 @@ REDUCE_SCHEMA = {
 
 
 def summarise(lines, client, limit=8):
-    """Return verified key points, a summary, topics and rejection details."""
+    """Return verified key points, a summary, topics and rejection details.
+
+    The transcript is cut into ``limit`` sections (more when a section does not
+    fit one request) and each request sees only its own section, so the points
+    cannot all come from the opening lines.
+    """
     if not lines or limit < 1:
         raise ValueError("Need transcript lines and a positive key point limit")
-    chunks = chunk_lines(lines)
-    per_chunk = min(8, max(3, math.ceil(limit * 1.5 / len(chunks))))
+    parts = [part for section in split_sections(lines, limit)
+             for part in chunk_lines(section)]
     candidates, rejected = [], []
-    for number, chunk in enumerate(chunks, 1):
-        transcript = "\n".join(f"[{line.marker}] {line.text}" for line in chunk)
+    for part in parts:
+        transcript = "\n".join(f"[{line.marker}] {line.text}" for line in part)
         reply = client.chat_json(SYSTEM, (
-            f"Part {number} of {len(chunks)} of a transcript follows. Each line "
-            f"starts with a marker in square brackets.\nList the {per_chunk} or "
-            "fewer most important points (decisions, facts, numbers, actions). "
-            "For each, give 'time': the marker copied exactly from the line "
-            "where the point is made, and 'point': one short sentence.\n"
-            f"<transcript>\n{transcript}\n</transcript>"), _map_schema(per_chunk))
-        good, bad = verify_points(reply.get("key_points"), chunk)
+            "Below is one section of a longer transcript. Each line starts with "
+            "a marker in square brackets.\nState the single most important thing "
+            "said in this section (a decision, cause, result, number or action, "
+            "not a greeting) as 'point': one short sentence in your own words. "
+            "'time' is the marker copied exactly from the line where it is said.\n"
+            f"<section>\n{transcript}\n</section>"), MAP_SCHEMA, num_predict=200)
+        good, bad = verify_points([reply], part)
         candidates += good
         rejected += bad
     if not candidates:
         raise LLMError("The model returned no key point with a valid timestamp")
-    candidates = candidates[:MAX_CANDIDATES]
+    if len(candidates) > MAX_CANDIDATES:
+        # Thin evenly so the end of a very long transcript is not dropped.
+        candidates = candidates[::math.ceil(len(candidates) / MAX_CANDIDATES)]
     listing = "\n".join(f"{i}. {c['point']}" for i, c in enumerate(candidates, 1))
     reply = client.chat_json(SYSTEM, (
         "These notes were taken from consecutive parts of one transcript.\n"
         f"<notes>\n{listing}\n</notes>\nReturn 'selected_ids': the numbers of the "
         f"{min(limit, len(candidates))} most important, non-duplicate notes; "
-        "'summary': 3 to 5 sentences covering the whole transcript; 'topics': up "
-        "to 6 short topic names."), REDUCE_SCHEMA)
-    ids = [i for i in dict.fromkeys(reply.get("selected_ids") or [])
-           if isinstance(i, int) and 1 <= i <= len(candidates)][:limit]
-    selection_fallback = not ids
-    if selection_fallback:
-        step = max(1, len(candidates) // limit)
-        ids = list(range(1, len(candidates) + 1, step))[:limit]
+        "'summary': 3 to 5 sentences covering the whole transcript from start to "
+        "end; 'topics': up to 6 short topic names."), REDUCE_SCHEMA)
+    selection_fallback = False
+    if len(candidates) <= limit:
+        ids = list(range(1, len(candidates) + 1))
+    else:
+        ids = [i for i in dict.fromkeys(reply.get("selected_ids") or [])
+               if isinstance(i, int) and 1 <= i <= len(candidates)][:limit]
+        if not ids:
+            selection_fallback = True
+            step = max(1, len(candidates) // limit)
+            ids = list(range(1, len(candidates) + 1, step))[:limit]
     summary = " ".join(str(reply.get("summary", "")).split())
     if not summary:
         raise LLMError("The model returned an empty summary")
@@ -221,6 +247,6 @@ def summarise(lines, client, limit=8):
     return {
         "key_points": [candidates[i - 1] for i in sorted(ids)],
         "summary": summary, "topics": [t for t in topics if t],
-        "chunks": len(chunks), "candidate_points": len(candidates),
+        "chunks": len(parts), "candidate_points": len(candidates),
         "rejected_points": rejected, "selection_fallback": selection_fallback,
     }

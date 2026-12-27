@@ -16,7 +16,9 @@ TOPIC_STOP = s.STOP | set(
     "other out over own really right same say see should some something still "
     "take than thank thanks then thing things think those three through time "
     "today too two up us use very want way well were where why would yeah yes "
-    "second sure mean kind put tell went made new week each".split())
+    "second sure mean kind put tell went made new week each four five six seven "
+    "eight nine ten eleven twelve twenty thirty forty fifty sixty seventy eighty "
+    "ninety hundred thousand million percent milliseconds seconds minutes".split())
 
 
 def tokens(text):

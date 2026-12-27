@@ -29,3 +29,18 @@ def test_real_model_returns_only_source_timestamps(tmp_path, monkeypatch):
     starts = {s.stamp(c.start_ms) for c in cues}
     assert report["summary"] and 1 <= len(report["key_points"]) <= 5
     assert all(p["start"] in starts for p in report["key_points"])
+
+
+@pytest.mark.skipif(not model_available(), reason="Ollama model not available")
+def test_real_model_through_the_ui(tmp_path, monkeypatch):
+    pytest.importorskip("streamlit")
+    from streamlit.testing.v1 import AppTest
+
+    monkeypatch.setenv("LLM_EVENTS_PATH", os.fspath(tmp_path / "events.jsonl"))
+    app = AppTest.from_file(str(Path(__file__).parent / "app.py"), default_timeout=600)
+    app.run()
+    app.selectbox[0].select("youtube_paste_repotting.txt")
+    app.checkbox[0].check()
+    app.button[0].click().run()
+    assert not app.exception and not app.error
+    assert any("LLM summary" in h.value for h in app.header)

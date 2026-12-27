@@ -35,7 +35,8 @@ class ScriptedClient:
 
 def cues():
     return [s.Cue("Caching price caused stale prices.", 65000, 70000),
-            s.Cue("An index fixed the discount query.", 3600000, 3605000)]
+            s.Cue("An index fixed the discount query.", 3600000, 3605000),
+            s.Cue("We moved the preview to a queue.", 3700000, 3705000)]
 
 
 REDUCE = {"selected_ids": [2, 1, 2, 99], "summary": "Two fixes.", "topics": ["caching"]}
@@ -60,10 +61,10 @@ def test_invented_and_malformed_timestamps_are_rejected():
 
 
 def test_report_uses_source_timestamps_and_drops_invented_ones():
-    client = ScriptedClient([{"key_points": [
+    client = ScriptedClient([
         {"time": "01:05", "point": "Caching prices served stale prices."},
         {"time": "1:00:00", "point": "An index fixed the discount query."},
-        {"time": "59:59", "point": "Invented."}]}], REDUCE)
+        {"time": "59:59", "point": "Invented."}], REDUCE)
     report = analysis.analyze_llm(cues(), client, limit=5, vid="abcDEF_1234")
     assert [p["start"] for p in report["key_points"]] == ["00:01:05.000", "01:00:00.000"]
     assert report["key_points"][1]["link"].endswith("&t=3600s")
@@ -74,25 +75,55 @@ def test_report_uses_source_timestamps_and_drops_invented_ones():
 
 
 def test_no_valid_timestamp_is_an_error():
-    client = ScriptedClient([{"key_points": [{"time": "09:09", "point": "x"}]}], REDUCE)
+    client = ScriptedClient([{"time": "09:09", "point": "x"}] * 3, REDUCE)
     with pytest.raises(llm.LLMError, match="valid timestamp"):
         analysis.analyze_llm(cues(), client)
 
 
-def test_long_transcript_is_chunked_and_mapped_once_per_chunk():
+class EchoClient(ScriptedClient):
+    """Answers each map request with the first marker it was shown."""
+
+    def __init__(self, reduce_reply):
+        super().__init__([], reduce_reply)
+
+    def chat_json(self, system, user, schema, num_predict=900):
+        if "selected_ids" not in schema["properties"]:
+            marker = user.split("<section>\n[")[1].split("]")[0]
+            self.map_replies.append({"time": marker, "point": marker})
+        return super().chat_json(system, user, schema, num_predict)
+
+
+def test_each_section_gets_its_own_request_and_long_sections_are_split():
     lines = [llm.Line(f"{i // 60:02}:{i % 60:02}", "word " * 100) for i in range(40)]
-    chunks = llm.chunk_lines(lines)
-    assert len(chunks) > 1
-    assert all(sum(len(l.text) + len(l.marker) + 4 for l in c) <= llm.CHUNK_CHARS
-               for c in chunks)
-    client = ScriptedClient(
-        [{"key_points": [{"time": c[0].marker, "point": f"part {n}"}]}
-         for n, c in enumerate(chunks)],
-        {"selected_ids": [], "summary": "All parts.", "topics": []})
+    reduce = {"selected_ids": [1, 2], "summary": "All parts.", "topics": []}
+    client = EchoClient(reduce)
     result = llm.summarise(lines, client, limit=8)
-    assert result["chunks"] == len(chunks)
+    assert result["chunks"] == 8 and len(client.prompts) == 9
+    assert [p["point"] for p in result["key_points"]][-1] >= "00:35"
+    assert all(len(prompt) < llm.CHUNK_CHARS + 600 for prompt in client.prompts[:-1])
+
+    client = EchoClient(reduce)
+    result = llm.summarise(lines, client, limit=2)
+    assert result["chunks"] > 2
+    assert len(result["key_points"]) == 2
+
+
+@pytest.mark.parametrize("n_lines,count", [(40, 8), (8, 8), (3, 8), (9, 2), (20, 1)])
+def test_sections_cover_every_line_once_in_order(n_lines, count):
+    lines = [llm.Line(f"#{i}", "x" * (1 + (i % 7) * 30)) for i in range(n_lines)]
+    sections = llm.split_sections(lines, count)
+    assert len(sections) == min(count, n_lines) and all(sections)
+    assert [line for section in sections for line in section] == lines
+
+
+def test_extra_points_fall_back_to_an_even_spread_without_a_selection():
+    lines = [llm.Line(f"#{i}", "word " * 500) for i in range(1, 7)]
+    client = EchoClient({"selected_ids": [42], "summary": "s", "topics": []})
+    result = llm.summarise(lines, client, limit=2)
+    assert result["candidate_points"] > 2
     assert result["selection_fallback"] is True
-    assert len(client.prompts) == len(chunks) + 1
+    assert len(result["key_points"]) == 2
+    assert result["key_points"][1]["marker"] not in ("#1", "#2")
 
 
 def test_one_very_long_line_is_split():
