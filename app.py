@@ -1,7 +1,7 @@
 """Local Streamlit UI for timestamped transcript summaries."""
+import html
 import json
 from pathlib import Path
-import re
 
 import streamlit as st
 
@@ -12,11 +12,6 @@ import youtube
 
 SAMPLES = Path(__file__).resolve().parent / "samples"
 NONE = "(none)"
-
-
-def escape(text):
-    """Show transcript and model text literally, never as Markdown or links."""
-    return re.sub(r"([\\`*_{}\[\]()#+\-.!|<>~$:@])", r"\\\1", text)
 
 
 def sample_names():
@@ -42,21 +37,34 @@ def read_input(upload, pasted, sample):
     return None, None
 
 
+def show_html(body):
+    """Transcript and model text is HTML-escaped and never parsed as Markdown.
+
+    Markdown escaping is not enough: bare URLs and email addresses still become
+    links, and Streamlit directives such as ":material/home:" still run.
+    """
+    st.html(body)
+
+
 def show_points(points):
+    items = []
     for point in points:
         if point["link"]:
-            when = f"[{point['start'][:8]}]({point['link']})"
+            when = (f'<a href="{html.escape(point["link"])}" target="_blank" '
+                    f'rel="noopener noreferrer">{html.escape(point["start"][:8])}</a>')
         elif point["start"]:
-            when = f"`{point['start'][:8]}`"
+            when = f"<code>{html.escape(point['start'][:8])}</code>"
         else:
             when = "(untimed)"
-        st.markdown(f"- {when} {escape(point['text'])}")
+        items.append(f"<li>{when} {html.escape(point['text'])}</li>")
+    show_html(f"<ul>{''.join(items)}</ul>")
 
 
 def show_topics(topics):
     if topics:
-        st.markdown(" | ".join(escape(t["topic"] if isinstance(t, dict) else t)
-                               for t in topics))
+        show_html("<p>" + " | ".join(
+            html.escape(t["topic"] if isinstance(t, dict) else t) for t in topics)
+            + "</p>")
 
 
 def main():
@@ -84,7 +92,9 @@ def main():
         vid = youtube.video_id(url) if url.strip() else None
         report = analysis.analyze_extractive(cues, limit, vid)
     except (OSError, ValueError) as exc:
-        st.error(str(exc))
+        # Parser messages quote the input, and st.error would render Markdown.
+        st.error("Could not summarize this input.")
+        st.text(str(exc))
         return
 
     stats = report["stats"]
@@ -99,7 +109,7 @@ def main():
             st.error(f"LLM summary unavailable: {exc}")
     if llm_report:
         st.header("LLM summary")
-        st.markdown(escape(llm_report["summary"]))
+        show_html(f"<p>{html.escape(llm_report['summary'])}</p>")
         st.caption("Generated text. Timestamps were checked against the source; "
                    "wording was not fact-checked.")
         show_points(llm_report["key_points"])
