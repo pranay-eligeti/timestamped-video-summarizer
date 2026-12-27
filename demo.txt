@@ -1,0 +1,6 @@
+Today we build a local rainwater monitoring prototype.
+A sensor measures water level and stores readings locally.
+The monitoring script compares water level against a threshold.
+When water level crosses the threshold, a local alert is recorded.
+Test the sensor with simulated readings before deployment.
+The prototype needs no cloud service or internet connection.

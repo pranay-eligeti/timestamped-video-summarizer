@@ -1,0 +1,2 @@
+# Optional local GGUF adapter only; no dependencies for extraction.
+llama-cpp-python
