@@ -1,0 +1,164 @@
+import io
+import json
+import urllib.error
+from unittest.mock import patch
+
+import pytest
+
+import analysis
+import llm
+import summarizer as s
+
+
+@pytest.fixture(autouse=True)
+def events(tmp_path, monkeypatch):
+    path = tmp_path / "events.jsonl"
+    monkeypatch.setenv("LLM_EVENTS_PATH", str(path))
+    return path
+
+
+class ScriptedClient:
+    """Test double: answers map and reduce requests without any model."""
+    model = "scripted-test-double"
+
+    def __init__(self, map_replies, reduce_reply):
+        self.map_replies, self.reduce_reply = list(map_replies), reduce_reply
+        self.prompts, self.calls = [], []
+
+    def chat_json(self, system, user, schema, num_predict=900):
+        self.prompts.append(user)
+        self.calls.append({"latency_ms": 1.0, "input_tokens": 10, "output_tokens": 5})
+        if "selected_ids" in schema["properties"]:
+            return self.reduce_reply
+        return self.map_replies.pop(0)
+
+
+def cues():
+    return [s.Cue("Caching price caused stale prices.", 65000, 70000),
+            s.Cue("An index fixed the discount query.", 3600000, 3605000)]
+
+
+REDUCE = {"selected_ids": [2, 1, 2, 99], "summary": "Two fixes.", "topics": ["caching"]}
+
+
+def test_marker_normalisation():
+    assert llm.canonical_marker("[01:05]") == llm.canonical_marker("0:01:05") == 65
+    assert llm.canonical_marker("#4") == "#4"
+    assert llm.canonical_marker("about one minute") is None
+    assert llm.canonical_marker("01:75") is None
+
+
+def test_invented_and_malformed_timestamps_are_rejected():
+    chunk = [llm.Line("01:05", "text")]
+    accepted, rejected = llm.verify_points(
+        [{"time": "1:05", "point": "real"}, {"time": "01:06", "point": "invented"},
+         {"time": "soon", "point": "vague"}, {"time": "01:05", "point": " "}, "junk"],
+        chunk)
+    assert accepted == [{"marker": "01:05", "point": "real"}]
+    assert len(rejected) == 4
+    assert llm.verify_points(None, chunk) == ([], [])
+
+
+def test_report_uses_source_timestamps_and_drops_invented_ones():
+    client = ScriptedClient([{"key_points": [
+        {"time": "01:05", "point": "Caching prices served stale prices."},
+        {"time": "1:00:00", "point": "An index fixed the discount query."},
+        {"time": "59:59", "point": "Invented."}]}], REDUCE)
+    report = analysis.analyze_llm(cues(), client, limit=5, vid="abcDEF_1234")
+    assert [p["start"] for p in report["key_points"]] == ["00:01:05.000", "01:00:00.000"]
+    assert report["key_points"][1]["link"].endswith("&t=3600s")
+    assert report["stats"]["rejected_count"] == 1
+    assert report["rejected_points"][0]["time"] == "59:59"
+    # "served" is not in the source, the other three content words are.
+    assert report["key_points"][0]["support"] == 0.75
+
+
+def test_no_valid_timestamp_is_an_error():
+    client = ScriptedClient([{"key_points": [{"time": "09:09", "point": "x"}]}], REDUCE)
+    with pytest.raises(llm.LLMError, match="valid timestamp"):
+        analysis.analyze_llm(cues(), client)
+
+
+def test_long_transcript_is_chunked_and_mapped_once_per_chunk():
+    lines = [llm.Line(f"{i // 60:02}:{i % 60:02}", "word " * 100) for i in range(40)]
+    chunks = llm.chunk_lines(lines)
+    assert len(chunks) > 1
+    assert all(sum(len(l.text) + len(l.marker) + 4 for l in c) <= llm.CHUNK_CHARS
+               for c in chunks)
+    client = ScriptedClient(
+        [{"key_points": [{"time": c[0].marker, "point": f"part {n}"}]}
+         for n, c in enumerate(chunks)],
+        {"selected_ids": [], "summary": "All parts.", "topics": []})
+    result = llm.summarise(lines, client, limit=8)
+    assert result["chunks"] == len(chunks)
+    assert result["selection_fallback"] is True
+    assert len(client.prompts) == len(chunks) + 1
+
+
+def test_one_very_long_line_is_split():
+    chunks = llm.chunk_lines([llm.Line("#1", "word " * 5000)])
+    assert len(chunks) > 1
+    assert sum(len(l.text.split()) for c in chunks for l in c) == 5000
+
+
+class Reply(io.BytesIO):
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        self.close()
+
+
+def test_client_request_shape_and_telemetry(events):
+    sent = {}
+
+    def fake(request, timeout):
+        sent.update(json.loads(request.data), timeout=timeout)
+        return Reply(json.dumps({"message": {"content": '{"ok": true}'},
+                                 "prompt_eval_count": 12, "eval_count": 3}).encode())
+
+    with patch("urllib.request.urlopen", fake):
+        assert llm.OllamaClient().chat_json("sys", "SECRET TEXT", {"type": "object"}) == {"ok": True}
+    assert sent["options"]["num_ctx"] == 4096 and sent["options"]["num_predict"]
+    assert sent["think"] is False and sent["format"] == {"type": "object"}
+    raw = events.read_text("utf-8")
+    assert "SECRET TEXT" not in raw
+    event = json.loads(raw)
+    assert set(event) == {
+        "ts", "project", "request_id", "attempt_id", "team", "provider", "model",
+        "status", "error_type", "latency_ms", "input_tokens", "output_tokens",
+        "token_basis", "cost_usd", "cost_basis", "failover"}
+    assert (event["status"], event["input_tokens"], event["token_basis"]) == ("ok", 12, "measured")
+
+
+@pytest.mark.parametrize("effect", [
+    urllib.error.URLError("refused"), TimeoutError("slow")])
+def test_unreachable_model_raises_and_logs_error(events, effect):
+    with patch("urllib.request.urlopen", side_effect=effect):
+        with pytest.raises(llm.LLMError, match="failed"):
+            llm.OllamaClient().chat_json("s", "u", {})
+    assert json.loads(events.read_text("utf-8"))["status"] == "error"
+
+
+def test_truncated_reply_is_reported(events):
+    body = json.dumps({"message": {"content": '{"a": '}, "done_reason": "length"}).encode()
+    with patch("urllib.request.urlopen", return_value=Reply(body)):
+        with pytest.raises(llm.LLMError, match="cut off"):
+            llm.OllamaClient().chat_json("s", "u", {})
+
+
+def test_cli_keeps_extracts_when_llm_is_down(capsys, tmp_path):
+    path = tmp_path / "t.txt"
+    path.write_text("Sensors read water. Alerts fire. Data stays local.", "utf-8")
+    with patch("urllib.request.urlopen", side_effect=urllib.error.URLError("down")):
+        assert s.main([str(path), "--llm"]) == 2
+    out = capsys.readouterr()
+    assert "local LLM failed" in out.err
+    assert len(json.loads(out.out)["summary"]) == 3
+
+
+def test_cli_rejects_bad_video_url(capsys, tmp_path):
+    path = tmp_path / "t.txt"
+    path.write_text("One. Two.", "utf-8")
+    assert s.main([str(path), "--video-url", "https://example.com/x"]) == 2
+    assert "YouTube" in capsys.readouterr().err

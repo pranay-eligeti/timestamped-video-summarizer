@@ -1,4 +1,4 @@
-"""Offline extractive summaries of local, authorized transcripts."""
+"""Timestamped summaries of local, authorized transcripts (extractive core)."""
 import argparse
 from collections import Counter
 from dataclasses import dataclass
@@ -22,6 +22,10 @@ TIMING = re.compile(r"^(\S+)\s+-->\s+(\S+)(?:\s+.*)?$")
 STOP = set("a an and are as at be been but by for from had has have he i in is it its "
            "of on or our she so that the their them there they this to was we were "
            "what when which who will with you your".split())
+MAX_BYTES = 2 * 1024 * 1024
+MAX_CUES = 20_000
+# "0:05", "[01:02:03]" or "12:40 spoken text", as in a pasted transcript panel.
+PASTED = re.compile(r"^\[?((?:\d{1,2}:)?\d{1,2}:[0-5]\d)\]?(?:\s+(.*))?$")
 
 
 def millis(value):
@@ -47,11 +51,53 @@ def clean_caption(text):
     return " ".join(html.unescape(text).split())
 
 
+def clock_to_ms(value):
+    seconds = 0
+    for part in value.split(":"):
+        seconds = seconds * 60 + int(part)
+    return seconds * 1000
+
+
+def parse_pasted(raw):
+    """Parse a timestamped TXT export; return None if it is ordinary text."""
+    lines = [line.strip() for line in raw.splitlines() if line.strip()]
+    if not lines or not PASTED.match(lines[0]):
+        return None
+    if sum(bool(PASTED.match(line)) for line in lines) < 2:
+        return None
+    cues, start, parts = [], None, []
+
+    def flush():
+        text = clean_caption(" ".join(parts))
+        if text:
+            cues.append(Cue(text, start))
+
+    for line in lines:
+        match = PASTED.match(line)
+        if not match:
+            parts.append(line)
+            continue
+        value = clock_to_ms(match.group(1))
+        if start is not None:
+            if value < start:
+                raise ValueError(f"Timestamps go backwards at {match.group(1)}")
+            flush()
+        start, parts = value, [match.group(2) or ""]
+    flush()
+    return cues
+
+
 def parse_transcript(raw, kind):
     raw = raw.lstrip("\ufeff").replace("\r\n", "\n").replace("\r", "\n")
+    if len(raw.encode("utf-8", errors="replace")) > MAX_BYTES:
+        raise ValueError("Transcript is larger than the 2 MB limit")
+    if "\x00" in raw:
+        raise ValueError("Transcript looks like a binary file")
     if kind == "txt":
-        chunks = re.split(r"(?<=[.!?])\s+|\n+", raw.strip())
-        cues = [Cue(" ".join(part.split())) for part in chunks if part.strip()]
+        cues = parse_pasted(raw)
+        if cues is None:
+            chunks = re.split(r"(?<=[.!?])\s+|\n+", raw.strip())
+            cues = [Cue(" ".join(part.split())) for part in chunks if part.strip()]
     elif kind in {"srt", "vtt"}:
         lines = raw.strip().splitlines()
         if kind == "vtt":
@@ -86,12 +132,56 @@ def parse_transcript(raw, kind):
         raise ValueError("Supported formats: .srt, .vtt, .txt")
     if not cues:
         raise ValueError("Transcript contains no nonempty cues")
+    if len(cues) > MAX_CUES:
+        raise ValueError(f"Transcript has more than {MAX_CUES} cues")
     return cues
+
+
+def decode_transcript(data):
+    if len(data) > MAX_BYTES:
+        raise ValueError("Transcript is larger than the 2 MB limit")
+    try:
+        return data.decode("utf-8-sig")
+    except UnicodeDecodeError as exc:
+        raise ValueError("Transcript must be UTF-8 text") from exc
 
 
 def load_transcript(path):
     path = Path(path)
-    return parse_transcript(path.read_text(encoding="utf-8-sig"), path.suffix.lower()[1:])
+    with path.open("rb") as handle:
+        data = handle.read(MAX_BYTES + 1)
+    return parse_transcript(decode_transcript(data), path.suffix.lower()[1:])
+
+
+def merge_sentences(cues, max_words=45):
+    """Join caption fragments into sentences, keeping the first start time.
+
+    Untimed text is already split into sentences and is returned unchanged.
+    Captions with no punctuation at all (typical auto captions) are grouped
+    into shorter blocks, because there is no sentence boundary to wait for.
+    """
+    ending = re.compile(r"[.!?][\"')\]]*$")
+    if not any(ending.search(cue.text) for cue in cues):
+        max_words = min(max_words, 16)
+    merged, buffer = [], []
+
+    def flush():
+        if buffer:
+            merged.append(Cue(" ".join(c.text for c in buffer),
+                              buffer[0].start_ms, buffer[-1].end_ms))
+            buffer.clear()
+
+    for cue in cues:
+        if cue.start_ms is None:
+            flush()
+            merged.append(cue)
+            continue
+        buffer.append(cue)
+        if (ending.search(cue.text)
+                or sum(len(c.text.split()) for c in buffer) >= max_words):
+            flush()
+    flush()
+    return merged
 
 
 def words(text):
@@ -157,32 +247,48 @@ def local_overview(extracts, model_path):
 
 
 def main(argv=None):
+    from analysis import analyze_extractive, analyze_llm
+    import llm
+    import youtube
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("transcript", type=Path, nargs="?", help="Local SRT/VTT/TXT")
     parser.add_argument("--authorized-captions", type=Path,
                         help="Local caption export you own or have permission to use")
-    parser.add_argument("--bullets", type=int, default=3)
-    parser.add_argument("--gguf", type=Path, help="Optional local LLM model file")
+    parser.add_argument("--bullets", type=int, default=3,
+                        help="Number of key points")
+    parser.add_argument("--video-url",
+                        help="YouTube URL of the source video, used only to build links")
+    parser.add_argument("--llm", action="store_true",
+                        help="Also summarise with the local Ollama model")
+    parser.add_argument("--gguf", type=Path, help="Optional local GGUF model file")
     args = parser.parse_args(argv)
     if (args.transcript is None) == (args.authorized_captions is None):
         parser.error("Specify exactly one transcript or --authorized-captions")
     path = args.transcript or args.authorized_captions
     try:
         cues = load_transcript(path)
-        extracts = summarize(cues, args.bullets)
+        vid = youtube.video_id(args.video_url) if args.video_url else None
+        report = analyze_extractive(cues, args.bullets, vid)
     except (OSError, ValueError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 2
     result = {
         "source": str(path), "method": "tfidf-centroid-mmr",
-        "timing": "source timestamps" if cues[0].start_ms is not None else "unavailable",
-        "cue_count": len(cues),
-        "summary": [{"start": stamp(c.start_ms), "end": stamp(c.end_ms),
-                     "text": c.text} for c in extracts],
+        "timing": report["timing"], "cue_count": len(cues),
+        "summary": report["key_points"], "topics": report["topics"],
     }
     status = 0
+    if args.llm:
+        try:
+            result["llm"] = analyze_llm(cues, llm.OllamaClient(), args.bullets, vid)
+        except llm.LLMError as exc:
+            print(f"ERROR: local LLM failed; extractive summary retained: {exc}",
+                  file=sys.stderr)
+            status = 2
     if args.gguf:
         try:
+            extracts = summarize(merge_sentences(cues), args.bullets)
             result["llm_overview_unverified"] = local_overview(extracts, args.gguf)
         except Exception as exc:
             print(f"ERROR: optional local LLM failed; extractive summary retained: {exc}",

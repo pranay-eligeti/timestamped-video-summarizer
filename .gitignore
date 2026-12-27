@@ -1,8 +1,11 @@
 __pycache__/
+.pytest_cache/
 .venv/
 runs/
+models/
 .env
 *.pyc
 *.db
+*.bin
 *.safetensors
 *.gguf
