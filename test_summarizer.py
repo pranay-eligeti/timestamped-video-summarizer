@@ -2,6 +2,7 @@ import contextlib
 import io
 import json
 from pathlib import Path
+import time
 import unittest
 from unittest.mock import patch
 
@@ -23,6 +24,12 @@ class ParserTests(unittest.TestCase):
                "00:03.000 --> 00:04.000\nThere.")
         self.assertEqual(s.parse_transcript(raw, "vtt"),
                          [s.Cue("Hello", 1001, 2123), s.Cue("There.", 3000, 4000)])
+
+    def test_many_unclosed_tags_parse_quickly(self):
+        # A quadratic tag pattern needed hours for input inside the size limit.
+        started = time.perf_counter()
+        s.parse_transcript("0:01 " + "<" * 500_000 + "\n0:02 ok", "txt")
+        self.assertLess(time.perf_counter() - started, 5)
 
     def test_text_does_not_invent_timestamps(self):
         self.assertEqual(s.parse_transcript("First. Second!\nThird", "txt"),

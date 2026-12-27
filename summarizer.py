@@ -47,7 +47,8 @@ def stamp(value):
 
 def clean_caption(text):
     # Caption markup (including WebVTT voice/timestamp tags), not HTML rendering.
-    text = re.sub(r"<[^>\n]*>", "", text)
+    # "<" is excluded inside a tag so that a long run of "<" stays linear.
+    text = re.sub(r"<[^<>\n]*>", "", text)
     return " ".join(html.unescape(text).split())
 
 
