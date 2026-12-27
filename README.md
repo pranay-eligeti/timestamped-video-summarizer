@@ -100,10 +100,17 @@ Limit of 8 key points for each method:
 
 - **Timestamps:** the model returned no invented timestamp in the final runs, so
   the rejection path never fired on real output. It is covered by tests.
+  A key point whose text cites a time that is not in its section is also
+  rejected, and summary sentences and topics with such a time are dropped. Only
+  clock forms such as `12:40` are detected, not times written out in words.
 - **Short input:** on the 99-second paste sample neither method compresses
   (extractive 1.0, LLM points 0.87).
-- **Latency** was measured on CPU/laptop hardware shared with other work, while
-  holding a lock that kept other local model benchmarks from running.
+- **Latency** was measured on a laptop-class machine shared with other work,
+  while holding a lock that kept other local model benchmarks from running.
+  Ollama splits this model between the CPU and a 4 GB GPU on that machine.
+  A later re-run ([`results/benchmark_rerun.json`](results/benchmark_rerun.json))
+  gave the same coverage counts but took 50-80 s per transcript, and the wording
+  of the meeting summary changed.
 
 ### The LLM summary contains factual errors
 
