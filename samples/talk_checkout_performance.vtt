@@ -1,0 +1,487 @@
+WEBVTT
+
+NOTE Fictional talk written for this repository. Not a real system.
+
+00:00:00.000 --> 00:00:05.936
+Hi everyone, thanks for joining. Today I want to walk
+
+00:00:05.936 --> 00:00:11.984
+through what we learned fixing a slow checkout page in
+
+00:00:11.984 --> 00:00:14.000
+our demo web shop.
+
+00:00:14.000 --> 00:00:19.200
+The shop is a small practice application that we built
+
+00:00:19.200 --> 00:00:24.400
+for training, so all of the numbers you will hear come
+
+00:00:24.400 --> 00:00:27.000
+from that test environment.
+
+00:00:27.000 --> 00:00:32.602
+The problem started when the checkout page began taking
+
+00:00:32.602 --> 00:00:38.000
+more than four seconds to load during our load tests.
+
+00:00:38.000 --> 00:00:43.815
+Our goal was simple: bring the ninety fifth percentile
+
+00:00:43.815 --> 00:00:49.200
+load time under eight hundred milliseconds without
+
+00:00:49.200 --> 00:00:52.000
+rewriting the application.
+
+00:00:52.000 --> 00:00:59.091
+I will cover how we measured it, what we changed, what
+
+00:00:59.091 --> 00:01:05.000
+went wrong, and what we would do differently.
+
+00:01:05.000 --> 00:01:10.695
+Let me start with measurement, because we almost
+
+00:01:10.695 --> 00:01:12.000
+skipped it.
+
+00:01:12.000 --> 00:01:17.368
+Our first instinct was that the payment service was
+
+00:01:17.368 --> 00:01:22.736
+slow, and two of us were ready to replace the whole
+
+00:01:22.736 --> 00:01:24.000
+integration.
+
+00:01:24.000 --> 00:01:29.814
+Before touching any code we added tracing to every
+
+00:01:29.814 --> 00:01:35.977
+request, so each database query and each outside call
+
+00:01:35.977 --> 00:01:39.000
+showed up as its own span.
+
+00:01:39.000 --> 00:01:44.403
+That took about half a day, and it was the best half
+
+00:01:44.403 --> 00:01:47.000
+day of the whole project.
+
+00:01:47.000 --> 00:01:52.537
+The traces showed that the payment service was
+
+00:01:52.537 --> 00:01:58.556
+responsible for only ninety milliseconds of a four
+
+00:01:58.556 --> 00:02:00.000
+second page.
+
+00:02:00.000 --> 00:02:07.222
+The real cost was the database, which was being queried
+
+00:02:07.222 --> 00:02:13.000
+sixty two times to render a single checkout.
+
+00:02:13.000 --> 00:02:19.233
+So the first lesson is to measure before you guess,
+
+00:02:19.233 --> 00:02:24.000
+because our guess was completely wrong.
+
+00:02:24.000 --> 00:02:30.364
+Let me show you where those sixty two queries came
+
+00:02:30.364 --> 00:02:31.000
+from.
+
+00:02:31.000 --> 00:02:36.821
+The cart template looped over every item and, inside
+
+00:02:36.821 --> 00:02:42.866
+the loop, asked the database for that product and then
+
+00:02:42.866 --> 00:02:46.000
+for its current stock level.
+
+00:02:46.000 --> 00:02:52.500
+This is the classic N plus one query pattern, one query
+
+00:02:52.500 --> 00:02:59.000
+for the list and then more queries for every row in it.
+
+00:02:59.000 --> 00:03:04.643
+With thirty items in the test cart, that meant sixty
+
+00:03:04.643 --> 00:03:10.069
+queries just for products and stock, plus the cart
+
+00:03:10.069 --> 00:03:13.000
+itself and the user record.
+
+00:03:13.000 --> 00:03:19.085
+The fix was to load all products and stock levels in
+
+00:03:19.085 --> 00:03:24.000
+one joined query before the template runs.
+
+00:03:24.000 --> 00:03:31.227
+That change alone took the query count from sixty two
+
+00:03:31.227 --> 00:03:33.000
+down to four.
+
+00:03:33.000 --> 00:03:39.120
+The page dropped from four point one seconds to one
+
+00:03:39.120 --> 00:03:45.000
+point six seconds at the ninety fifth percentile.
+
+00:03:45.000 --> 00:03:52.035
+That was the single biggest improvement we made, and it
+
+00:03:52.035 --> 00:03:56.000
+was about twenty lines of code.
+
+00:03:56.000 --> 00:04:02.114
+We also wrote a test that fails if the checkout
+
+00:04:02.114 --> 00:04:08.748
+endpoint runs more than six queries, so the pattern
+
+00:04:08.748 --> 00:04:12.000
+cannot quietly come back.
+
+00:04:12.000 --> 00:04:18.427
+I recommend that kind of query budget test to anyone
+
+00:04:18.427 --> 00:04:23.000
+who uses an object relational mapper.
+
+00:04:23.000 --> 00:04:30.000
+The next thing we looked at was the database itself.
+
+00:04:30.000 --> 00:04:36.111
+One of the four remaining queries was looking up active
+
+00:04:36.111 --> 00:04:41.333
+discount codes, and it was taking seven hundred
+
+00:04:41.333 --> 00:04:44.000
+milliseconds on its own.
+
+00:04:44.000 --> 00:04:49.571
+The query planner showed a sequential scan over two
+
+00:04:49.571 --> 00:04:55.252
+million rows, because nobody had created an index on
+
+00:04:55.252 --> 00:04:57.000
+the code column.
+
+00:04:57.000 --> 00:05:05.000
+We added a composite index on code and expiry date.
+
+00:05:05.000 --> 00:05:10.119
+The discount lookup went from seven hundred
+
+00:05:10.119 --> 00:05:15.000
+milliseconds to about three milliseconds.
+
+00:05:15.000 --> 00:05:21.400
+One warning here: we built the index concurrently,
+
+00:05:21.400 --> 00:05:27.800
+because a normal index build would have locked the
+
+00:05:27.800 --> 00:05:31.000
+table and blocked writes.
+
+00:05:31.000 --> 00:05:37.302
+If you do this on a busy table, check how your database
+
+00:05:37.302 --> 00:05:42.000
+handles index creation before you run it.
+
+00:05:42.000 --> 00:05:47.677
+At this point the page was at about nine hundred
+
+00:05:47.677 --> 00:05:53.000
+milliseconds, so we were close but not there.
+
+00:05:53.000 --> 00:05:59.600
+That is when we reached for caching, and caching is
+
+00:05:59.600 --> 00:06:04.000
+where we made our biggest mistake.
+
+00:06:04.000 --> 00:06:10.212
+The product catalogue changes a few times a day, so we
+
+00:06:10.212 --> 00:06:16.079
+decided to cache product details in memory for five
+
+00:06:16.079 --> 00:06:17.000
+minutes.
+
+00:06:17.000 --> 00:06:22.932
+Read traffic on the database fell by about seventy
+
+00:06:22.932 --> 00:06:29.457
+percent, and the page got down to six hundred and forty
+
+00:06:29.457 --> 00:06:31.000
+milliseconds.
+
+00:06:31.000 --> 00:06:37.494
+We were very happy, and we shipped it to the test
+
+00:06:37.494 --> 00:06:42.000
+environment on a Friday afternoon.
+
+00:06:42.000 --> 00:06:48.545
+Over the weekend the automated tests started reporting
+
+00:06:48.545 --> 00:06:54.000
+that customers were being charged old prices.
+
+00:06:54.000 --> 00:06:59.793
+The reason was that price was part of the cached
+
+00:06:59.793 --> 00:07:05.707
+product record, so a price change took up to five
+
+00:07:05.707 --> 00:07:08.000
+minutes to show up.
+
+00:07:08.000 --> 00:07:14.471
+Even worse, we had three application servers, each with
+
+00:07:14.471 --> 00:07:20.000
+its own cache, so two page loads could show two
+
+00:07:20.000 --> 00:07:22.000
+different prices.
+
+00:07:22.000 --> 00:07:27.767
+The lesson is that you should never cache a value that
+
+00:07:27.767 --> 00:07:33.000
+must be exactly correct at the moment of payment.
+
+00:07:33.000 --> 00:07:39.551
+We split the record into two parts: descriptions and
+
+00:07:39.551 --> 00:07:46.102
+images stay cached, while price and stock are always
+
+00:07:46.102 --> 00:07:49.000
+read from the database.
+
+00:07:49.000 --> 00:07:55.139
+Reading those two fields fresh costs us about eight
+
+00:07:55.139 --> 00:08:00.556
+milliseconds, which is a very cheap price for
+
+00:08:00.556 --> 00:08:02.000
+correctness.
+
+00:08:02.000 --> 00:08:08.630
+We also moved from a per server memory cache to one
+
+00:08:08.630 --> 00:08:15.000
+shared cache, so every server sees the same data.
+
+00:08:15.000 --> 00:08:21.027
+And we added explicit invalidation, meaning that when a
+
+00:08:21.027 --> 00:08:27.054
+product is edited we delete its cache entry immediately
+
+00:08:27.054 --> 00:08:31.000
+instead of waiting for it to expire.
+
+00:08:31.000 --> 00:08:36.797
+There was a second caching problem that only appeared
+
+00:08:36.797 --> 00:08:38.000
+under load.
+
+00:08:38.000 --> 00:08:43.050
+When a popular cache entry expired, hundreds of
+
+00:08:43.050 --> 00:08:48.637
+requests missed at the same time and all of them hit
+
+00:08:48.637 --> 00:08:51.000
+the database together.
+
+00:08:51.000 --> 00:08:56.899
+This is often called a cache stampede, and in our test
+
+00:08:56.899 --> 00:09:02.252
+it pushed database CPU to one hundred percent for
+
+00:09:02.252 --> 00:09:04.000
+several seconds.
+
+00:09:04.000 --> 00:09:10.625
+Our fix was to let only one request rebuild the entry
+
+00:09:10.625 --> 00:09:17.000
+while the others briefly served the previous value.
+
+00:09:17.000 --> 00:09:23.383
+We also added a small random offset to each expiry
+
+00:09:23.383 --> 00:09:29.000
+time, so entries do not all expire together.
+
+00:09:29.000 --> 00:09:36.174
+After those two changes the CPU spikes disappeared from
+
+00:09:36.174 --> 00:09:38.000
+the load test.
+
+00:09:38.000 --> 00:09:43.716
+Let me talk about the third area, which was work that
+
+00:09:43.716 --> 00:09:49.000
+did not need to happen during the request at all.
+
+00:09:49.000 --> 00:09:54.673
+The checkout page was generating a PDF order preview
+
+00:09:54.673 --> 00:10:00.018
+and sending an analytics event before it returned
+
+00:10:00.018 --> 00:10:01.000
+anything.
+
+00:10:01.000 --> 00:10:06.103
+Together those took about two hundred and ten
+
+00:10:06.103 --> 00:10:12.000
+milliseconds, and the customer was waiting for both.
+
+00:10:12.000 --> 00:10:18.000
+We moved them to a background job queue.
+
+00:10:18.000 --> 00:10:25.227
+The page now returns first, and the preview appears a
+
+00:10:25.227 --> 00:10:27.000
+moment later.
+
+00:10:27.000 --> 00:10:33.085
+The trade off is that the queue is one more thing to
+
+00:10:33.085 --> 00:10:38.000
+monitor, and a failed job is easy to miss.
+
+00:10:38.000 --> 00:10:44.387
+So we added an alert that fires when the oldest job in
+
+00:10:44.387 --> 00:10:49.000
+the queue is more than two minutes old.
+
+00:10:49.000 --> 00:10:53.000
+Now the final results.
+
+00:10:53.000 --> 00:10:58.515
+The ninety fifth percentile load time went from four
+
+00:10:58.515 --> 00:11:03.182
+point one seconds to five hundred and twenty
+
+00:11:03.182 --> 00:11:07.000
+milliseconds, which beat our target.
+
+00:11:07.000 --> 00:11:12.972
+Queries per checkout went from sixty two to four, and
+
+00:11:12.972 --> 00:11:18.718
+average database CPU during the load test fell from
+
+00:11:18.718 --> 00:11:23.000
+eighty five percent to thirty percent.
+
+00:11:23.000 --> 00:11:28.679
+Remember that these come from a test environment with
+
+00:11:28.679 --> 00:11:33.715
+synthetic traffic, so real customers may behave
+
+00:11:33.715 --> 00:11:35.000
+differently.
+
+00:11:35.000 --> 00:11:38.000
+What would we do differently?
+
+00:11:38.000 --> 00:11:44.266
+First, we would add tracing on the first day instead of
+
+00:11:44.266 --> 00:11:47.000
+after a week of arguing.
+
+00:11:47.000 --> 00:11:53.250
+Second, we would write down which values are allowed to
+
+00:11:53.250 --> 00:11:57.000
+be stale before adding any cache.
+
+00:11:57.000 --> 00:12:02.178
+Third, we would load test the cache expiry case
+
+00:12:02.178 --> 00:12:08.127
+specifically, because our original test never ran long
+
+00:12:08.127 --> 00:12:10.000
+enough to see it.
+
+00:12:10.000 --> 00:12:15.833
+If you want to try this yourself, start with your
+
+00:12:15.833 --> 00:12:20.000
+slowest page and count its queries.
+
+00:12:20.000 --> 00:12:26.750
+That is all from me, thank you, and I am happy to take
+
+00:12:26.750 --> 00:12:28.000
+questions.
+
+00:12:28.000 --> 00:12:32.785
+Someone asked whether we considered rewriting the page
+
+00:12:32.785 --> 00:12:35.000
+in a different framework.
+
+00:12:35.000 --> 00:12:40.157
+We did talk about it, but the traces showed that
+
+00:12:40.157 --> 00:12:45.636
+rendering was only forty milliseconds, so a rewrite
+
+00:12:45.636 --> 00:12:48.000
+would not have helped.
+
+00:12:48.000 --> 00:12:52.000
+Another question was about read replicas.
+
+00:12:52.000 --> 00:12:56.928
+We decided against replicas for now, because
+
+00:12:56.928 --> 00:13:02.864
+replication lag would bring back the same stale price
+
+00:13:02.864 --> 00:13:06.000
+problem in a different form.
+
+00:13:06.000 --> 00:13:12.000
+Thanks again, everyone.
+

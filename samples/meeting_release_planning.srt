@@ -1,0 +1,236 @@
+1
+00:00:00,000 --> 00:00:06,658
+Okay, let's start the release planning meeting for the
+
+2
+00:00:06,658 --> 00:00:09,000
+mobile reading app.
+
+3
+00:00:09,000 --> 00:00:14,874
+There are three things on the agenda: the offline mode,
+
+4
+00:00:14,874 --> 00:00:20,000
+the crash on older phones, and the release date.
+
+5
+00:00:20,000 --> 00:00:25,000
+Priya, can you give us the status of offline mode?
+
+6
+00:00:25,000 --> 00:00:31,000
+Sure. Downloading books for offline reading works, and
+
+7
+00:00:31,000 --> 00:00:35,000
+it passed testing on both platforms.
+
+8
+00:00:35,000 --> 00:00:40,100
+The part that is not finished is syncing highlights
+
+9
+00:00:40,100 --> 00:00:42,000
+made while offline.
+
+10
+00:00:42,000 --> 00:00:47,521
+If you highlight on two devices without a connection,
+
+11
+00:00:47,521 --> 00:00:52,000
+one set of highlights overwrites the other.
+
+12
+00:00:52,000 --> 00:00:58,689
+That is data loss, so I do not think we can ship it
+
+13
+00:00:58,689 --> 00:01:00,000
+like that.
+
+14
+00:01:00,000 --> 00:01:04,000
+How long would a proper merge take?
+
+15
+00:01:04,000 --> 00:01:09,304
+About four working days, because we need to store each
+
+16
+00:01:09,304 --> 00:01:14,018
+highlight separately with its own identifier and
+
+17
+00:01:14,018 --> 00:01:15,000
+timestamp.
+
+18
+00:01:15,000 --> 00:01:20,789
+Alright, the decision is that highlight merging must be
+
+19
+00:01:20,789 --> 00:01:23,000
+fixed before release.
+
+20
+00:01:23,000 --> 00:01:29,000
+Priya owns that, and the target is next Thursday.
+
+21
+00:01:29,000 --> 00:01:35,000
+Next item, the crash. Marco, what did you find?
+
+22
+00:01:35,000 --> 00:01:40,128
+The crash happens on phones with two gigabytes of
+
+23
+00:01:40,128 --> 00:01:44,000
+memory when opening very large books.
+
+24
+00:01:44,000 --> 00:01:50,000
+We were loading the whole book into memory at once.
+
+25
+00:01:50,000 --> 00:01:55,945
+I changed it to load one chapter at a time, and memory
+
+26
+00:01:55,945 --> 00:02:02,000
+use dropped from about six hundred megabytes to ninety.
+
+27
+00:02:02,000 --> 00:02:06,000
+Has it been tested on a real low memory device?
+
+28
+00:02:06,000 --> 00:02:12,263
+Only on an emulator so far. I still need a physical
+
+29
+00:02:12,263 --> 00:02:13,000
+phone.
+
+30
+00:02:13,000 --> 00:02:17,936
+Dana, we have an old test phone in the cabinet, can you
+
+31
+00:02:17,936 --> 00:02:20,000
+give it to Marco today?
+
+32
+00:02:20,000 --> 00:02:25,000
+Yes, I will hand it over after this meeting.
+
+33
+00:02:25,000 --> 00:02:32,051
+Good. Marco, please confirm the fix on that phone by
+
+34
+00:02:32,051 --> 00:02:33,000
+Monday.
+
+35
+00:02:33,000 --> 00:02:36,000
+Will do.
+
+36
+00:02:36,000 --> 00:02:42,710
+Last item, the release date. Marketing asked for the
+
+37
+00:02:42,710 --> 00:02:44,000
+fifteenth.
+
+38
+00:02:44,000 --> 00:02:49,538
+With four days for highlight merging plus testing, the
+
+39
+00:02:49,538 --> 00:02:52,000
+fifteenth is very tight.
+
+40
+00:02:52,000 --> 00:02:57,867
+The store review can also take up to three days, and we
+
+41
+00:02:57,867 --> 00:03:00,000
+do not control that.
+
+42
+00:03:00,000 --> 00:03:05,000
+I suggest we move the release to the twenty second.
+
+43
+00:03:05,000 --> 00:03:09,000
+Would marketing accept a week's delay?
+
+44
+00:03:09,000 --> 00:03:15,037
+I will ask them, but I think they will prefer a week of
+
+45
+00:03:15,037 --> 00:03:18,000
+delay over lost highlights.
+
+46
+00:03:18,000 --> 00:03:22,854
+Then we agree: the new target date is the twenty
+
+47
+00:03:22,854 --> 00:03:27,000
+second, pending marketing's confirmation.
+
+48
+00:03:27,000 --> 00:03:33,567
+Dana will talk to marketing tomorrow and send an update
+
+49
+00:03:33,567 --> 00:03:35,000
+to the team.
+
+50
+00:03:35,000 --> 00:03:41,000
+One more thing: should offline mode be on by default?
+
+51
+00:03:41,000 --> 00:03:46,767
+I would keep it off for the first release, and turn it
+
+52
+00:03:46,767 --> 00:03:52,000
+on after we see how sync behaves for a few weeks.
+
+53
+00:03:52,000 --> 00:03:58,877
+No objections, so offline mode ships as an opt in
+
+54
+00:03:58,877 --> 00:04:00,000
+setting.
+
+55
+00:04:00,000 --> 00:04:04,639
+To summarise the actions: Priya fixes highlight merging
+
+56
+00:04:04,639 --> 00:04:09,109
+by Thursday, Marco verifies the memory fix on the old
+
+57
+00:04:09,109 --> 00:04:13,157
+phone by Monday, and Dana confirms the date with
+
+58
+00:04:13,157 --> 00:04:14,000
+marketing.
+
+59
+00:04:14,000 --> 00:04:20,000
+Thanks all, meeting closed.
+

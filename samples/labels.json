@@ -1,0 +1,25 @@
+{
+  "note": "Key points hand-labelled by the project author before any model run on these files. A predicted point covers a label by text if it contains at least one word from every keyword group, and by time if its timestamp is within tolerance_seconds of the labelled time.",
+  "tolerance_seconds": 20,
+  "files": {
+    "talk_checkout_performance.vtt": [
+      {"time": "1:47", "point": "Tracing showed the payment service was not the bottleneck", "keywords": [["trace", "traces", "tracing"], ["payment", "database"]]},
+      {"time": "2:31", "point": "N plus one queries in the cart template", "keywords": [["n+1", "n plus one", "query", "queries"], ["loop", "item", "n+1", "n plus one", "template"]]},
+      {"time": "3:13", "point": "Joined query cut queries from 62 to 4", "keywords": [["62", "sixty two", "sixty-two", "join", "joined", "single query", "one query"], ["query", "queries", "join"]]},
+      {"time": "4:57", "point": "Composite index fixed the slow discount lookup", "keywords": [["index"], ["discount", "composite", "700", "seven hundred"]]},
+      {"time": "6:54", "point": "Caching price caused customers to see stale prices", "keywords": [["price", "prices"], ["cache", "cached", "caching", "stale", "old"]]},
+      {"time": "8:38", "point": "Cache stampede when popular entries expired", "keywords": [["stampede", "expired", "expiry", "expire", "expires"], ["cache", "database", "requests", "cpu"]]},
+      {"time": "10:12", "point": "PDF and analytics moved to a background job queue", "keywords": [["background", "queue"], ["queue", "job", "pdf", "analytics"]]},
+      {"time": "10:53", "point": "p95 load time fell from 4.1 s to 520 ms", "keywords": [["520", "five hundred and twenty", "0.52"], ["load", "time", "percentile", "p95", "ms", "milliseconds"]]}
+    ],
+    "meeting_release_planning.srt": [
+      {"time": "0:35", "point": "Offline highlight sync loses data", "keywords": [["highlight", "highlights"], ["overwrite", "overwrites", "sync", "syncing", "merge", "merging", "loss"]]},
+      {"time": "1:15", "point": "Decision: highlight merging fixed before release, Priya by Thursday", "keywords": [["highlight", "highlights"], ["priya", "before release", "thursday"]]},
+      {"time": "1:35", "point": "Crash on low-memory phones with large books", "keywords": [["crash", "crashes", "crashing"], ["memory", "books", "phones"]]},
+      {"time": "1:50", "point": "Loading one chapter at a time cut memory from 600 MB to 90 MB", "keywords": [["chapter"], ["memory", "90", "ninety"]]},
+      {"time": "2:25", "point": "Marco verifies the fix on a physical phone by Monday", "keywords": [["marco"], ["monday", "phone", "device"]]},
+      {"time": "3:18", "point": "Release date moves to the 22nd pending marketing", "keywords": [["22", "22nd", "twenty second", "twenty-second"], ["release", "date", "marketing"]]},
+      {"time": "3:52", "point": "Offline mode ships as opt-in", "keywords": [["offline"], ["opt", "opt-in", "off by default", "default", "setting"]]}
+    ]
+  }
+}
