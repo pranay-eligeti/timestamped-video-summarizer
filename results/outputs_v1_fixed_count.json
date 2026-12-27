@@ -1,0 +1,570 @@
+{
+  "talk_checkout_performance.vtt": {
+    "extractive": {
+      "method": "extractive",
+      "timing": "source timestamps",
+      "segments": 70,
+      "key_points": [
+        {
+          "start": "00:00:27.000",
+          "end": "00:00:38.000",
+          "text": "The problem started when the checkout page began taking more than four seconds to load during our load tests.",
+          "link": null
+        },
+        {
+          "start": "00:01:24.000",
+          "end": "00:01:39.000",
+          "text": "Before touching any code we added tracing to every request, so each database query and each outside call showed up as its own span.",
+          "link": null
+        },
+        {
+          "start": "00:01:47.000",
+          "end": "00:02:00.000",
+          "text": "The traces showed that the payment service was responsible for only ninety milliseconds of a four second page.",
+          "link": null
+        },
+        {
+          "start": "00:03:13.000",
+          "end": "00:03:24.000",
+          "text": "The fix was to load all products and stock levels in one joined query before the template runs.",
+          "link": null
+        },
+        {
+          "start": "00:06:17.000",
+          "end": "00:06:31.000",
+          "text": "Read traffic on the database fell by about seventy percent, and the page got down to six hundred and forty milliseconds.",
+          "link": null
+        },
+        {
+          "start": "00:10:01.000",
+          "end": "00:10:12.000",
+          "text": "Together those took about two hundred and ten milliseconds, and the customer was waiting for both.",
+          "link": null
+        },
+        {
+          "start": "00:10:53.000",
+          "end": "00:11:07.000",
+          "text": "The ninety fifth percentile load time went from four point one seconds to five hundred and twenty milliseconds, which beat our target.",
+          "link": null
+        },
+        {
+          "start": "00:11:07.000",
+          "end": "00:11:23.000",
+          "text": "Queries per checkout went from sixty two to four, and average database CPU during the load test fell from eighty five percent to thirty percent.",
+          "link": null
+        }
+      ],
+      "topics": [
+        {
+          "topic": "hundred milliseconds",
+          "mentions": 4,
+          "first_mention": "00:00:38.000",
+          "link": null
+        },
+        {
+          "topic": "test",
+          "mentions": 11,
+          "first_mention": "00:00:14.000",
+          "link": null
+        },
+        {
+          "topic": "page",
+          "mentions": 11,
+          "first_mention": "00:00:00.000",
+          "link": null
+        },
+        {
+          "topic": "cache",
+          "mentions": 10,
+          "first_mention": "00:06:04.000",
+          "link": null
+        },
+        {
+          "topic": "database",
+          "mentions": 10,
+          "first_mention": "00:01:24.000",
+          "link": null
+        },
+        {
+          "topic": "load",
+          "mentions": 9,
+          "first_mention": "00:00:27.000",
+          "link": null
+        }
+      ],
+      "stats": {
+        "words_in": 1228,
+        "words_out": 163,
+        "compression_ratio": 0.1327,
+        "latency_ms": 20.2
+      }
+    },
+    "llm": {
+      "method": "llm:qwen3:4b",
+      "timing": "source timestamps",
+      "summary": "The team improved a slow checkout page in a demo web shop by identifying and optimizing database queries and payment service integration. They reduced the 95th percentile load time from 4.1 seconds to 520 milliseconds without rewriting the application, while decreasing queries per checkout from 62 to 4 and lowering database CPU usage from 85% to 30%. The solution involved adding tracing to requests and an alert for stale jobs, with results validated in a test environment.",
+      "key_points": [
+        {
+          "start": "00:00:00.000",
+          "end": "00:00:14.000",
+          "text": "The speaker will walk through fixing a slow checkout page in a demo web shop.",
+          "link": null,
+          "source_text": "Hi everyone, thanks for joining. Today I want to walk through what we learned fixing a slow checkout page in our demo web shop.",
+          "support": 0.89
+        },
+        {
+          "start": "00:00:14.000",
+          "end": "00:00:27.000",
+          "text": "The shop is a small practice application for training, so all numbers come from a test environment.",
+          "link": null,
+          "source_text": "The shop is a small practice application that we built for training, so all of the numbers you will hear come from that test environment.",
+          "support": 1.0
+        },
+        {
+          "start": "00:00:27.000",
+          "end": "00:00:38.000",
+          "text": "The checkout page began taking more than four seconds to load during load tests.",
+          "link": null,
+          "source_text": "The problem started when the checkout page began taking more than four seconds to load during our load tests.",
+          "support": 1.0
+        },
+        {
+          "start": "00:00:38.000",
+          "end": "00:00:52.000",
+          "text": "The goal was to bring the ninety fifth percentile load time under eight hundred milliseconds without rewriting the application.",
+          "link": null,
+          "source_text": "Our goal was simple: bring the ninety fifth percentile load time under eight hundred milliseconds without rewriting the application.",
+          "support": 1.0
+        },
+        {
+          "start": "00:01:12.000",
+          "end": "00:01:24.000",
+          "text": "The first instinct was that the payment service was slow, and two people were ready to replace the whole integration.",
+          "link": null,
+          "source_text": "Our first instinct was that the payment service was slow, and two of us were ready to replace the whole integration.",
+          "support": 0.89
+        },
+        {
+          "start": "00:01:24.000",
+          "end": "00:01:39.000",
+          "text": "Tracing was added to every request to show each database query and outside call as its own span.",
+          "link": null,
+          "source_text": "Before touching any code we added tracing to every request, so each database query and each outside call showed up as its own span.",
+          "support": 0.89
+        },
+        {
+          "start": "00:10:38.000",
+          "end": "00:10:49.000",
+          "text": "An alert was added to fire when the oldest job in the queue is more than two minutes old.",
+          "link": null,
+          "source_text": "So we added an alert that fires when the oldest job in the queue is more than two minutes old.",
+          "support": 1.0
+        },
+        {
+          "start": "00:10:53.000",
+          "end": "00:11:07.000",
+          "text": "The ninety fifth percentile load time improved from four point one seconds to five hundred and twenty milliseconds, meeting the target.",
+          "link": null,
+          "source_text": "The ninety fifth percentile load time went from four point one seconds to five hundred and twenty milliseconds, which beat our target.",
+          "support": 0.86
+        }
+      ],
+      "topics": [
+        "Performance Optimization",
+        "Checkout Page Fix",
+        "Database Queries",
+        "Load Testing",
+        "Tracing",
+        "Alert System"
+      ],
+      "rejected_points": [],
+      "stats": {
+        "words_in": 1228,
+        "words_out": 220,
+        "compression_ratio": 0.1792,
+        "latency_ms": 83353.7,
+        "chunks": 2,
+        "llm_calls": 3,
+        "candidate_points": 12,
+        "rejected_count": 0,
+        "selection_fallback": false,
+        "input_tokens": 2462,
+        "output_tokens": 659
+      }
+    }
+  },
+  "meeting_release_planning.srt": {
+    "extractive": {
+      "method": "extractive",
+      "timing": "source timestamps",
+      "segments": 34,
+      "key_points": [
+        {
+          "start": "00:00:09.000",
+          "end": "00:00:20.000",
+          "text": "There are three things on the agenda: the offline mode, the crash on older phones, and the release date.",
+          "link": null
+        },
+        {
+          "start": "00:00:20.000",
+          "end": "00:00:25.000",
+          "text": "Priya, can you give us the status of offline mode?",
+          "link": null
+        },
+        {
+          "start": "00:01:29.000",
+          "end": "00:01:35.000",
+          "text": "Next item, the crash. Marco, what did you find?",
+          "link": null
+        },
+        {
+          "start": "00:02:13.000",
+          "end": "00:02:20.000",
+          "text": "Dana, we have an old test phone in the cabinet, can you give it to Marco today?",
+          "link": null
+        },
+        {
+          "start": "00:02:36.000",
+          "end": "00:02:44.000",
+          "text": "Last item, the release date. Marketing asked for the fifteenth.",
+          "link": null
+        },
+        {
+          "start": "00:02:44.000",
+          "end": "00:02:52.000",
+          "text": "With four days for highlight merging plus testing, the fifteenth is very tight.",
+          "link": null
+        },
+        {
+          "start": "00:03:18.000",
+          "end": "00:03:27.000",
+          "text": "Then we agree: the new target date is the twenty second, pending marketing's confirmation.",
+          "link": null
+        },
+        {
+          "start": "00:04:00.000",
+          "end": "00:04:14.000",
+          "text": "To summarise the actions: Priya fixes highlight merging by Thursday, Marco verifies the memory fix on the old phone by Monday, and Dana confirms the date with marketing.",
+          "link": null
+        }
+      ],
+      "topics": [
+        {
+          "topic": "offline mode",
+          "mentions": 4,
+          "first_mention": "00:00:09.000",
+          "link": null
+        },
+        {
+          "topic": "highlight merging",
+          "mentions": 3,
+          "first_mention": "00:01:15.000",
+          "link": null
+        },
+        {
+          "topic": "release date",
+          "mentions": 2,
+          "first_mention": "00:00:09.000",
+          "link": null
+        },
+        {
+          "topic": "memory",
+          "mentions": 5,
+          "first_mention": "00:01:35.000",
+          "link": null
+        },
+        {
+          "topic": "marketing",
+          "mentions": 5,
+          "first_mention": "00:02:36.000",
+          "link": null
+        },
+        {
+          "topic": "marco",
+          "mentions": 4,
+          "first_mention": "00:01:29.000",
+          "link": null
+        }
+      ],
+      "stats": {
+        "words_in": 435,
+        "words_out": 120,
+        "compression_ratio": 0.2759,
+        "latency_ms": 6.6
+      }
+    },
+    "llm": {
+      "method": "llm:qwen3:4b",
+      "timing": "source timestamps",
+      "summary": "The release planning meeting for the mobile reading app discussed offline mode functionality, crash issues on older phones, and the release date. Offline book downloads work across platforms but syncing highlights is incomplete, causing data loss when devices overwrite highlights. A highlight merging fix requiring four working days is critical and must be completed before the app's release.",
+      "key_points": [
+        {
+          "start": "00:00:00.000",
+          "end": "00:00:09.000",
+          "text": "Start of release planning meeting for the mobile reading app.",
+          "link": null,
+          "source_text": "Okay, let's start the release planning meeting for the mobile reading app.",
+          "support": 1.0
+        },
+        {
+          "start": "00:00:09.000",
+          "end": "00:00:20.000",
+          "text": "Agenda items: offline mode, crash on older phones, and release date.",
+          "link": null,
+          "source_text": "There are three things on the agenda: the offline mode, the crash on older phones, and the release date.",
+          "support": 0.89
+        },
+        {
+          "start": "00:00:20.000",
+          "end": "00:00:25.000",
+          "text": "Priya is asked for offline mode status.",
+          "link": null,
+          "source_text": "Priya, can you give us the status of offline mode?",
+          "support": 0.8
+        },
+        {
+          "start": "00:00:25.000",
+          "end": "00:00:35.000",
+          "text": "Offline mode downloading books works and passed testing on both platforms.",
+          "link": null,
+          "source_text": "Sure. Downloading books for offline reading works, and it passed testing on both platforms.",
+          "support": 0.89
+        },
+        {
+          "start": "00:00:35.000",
+          "end": "00:00:42.000",
+          "text": "Syncing highlights made while offline is not finished.",
+          "link": null,
+          "source_text": "The part that is not finished is syncing highlights made while offline.",
+          "support": 1.0
+        },
+        {
+          "start": "00:00:42.000",
+          "end": "00:00:52.000",
+          "text": "Highlight syncing causes data loss when one device overwrites highlights on another.",
+          "link": null,
+          "source_text": "If you highlight on two devices without a connection, one set of highlights overwrites the other.",
+          "support": 0.62
+        },
+        {
+          "start": "00:01:04.000",
+          "end": "00:01:15.000",
+          "text": "Highlight merging fix would take four working days to store highlights with unique identifiers and timestamps.",
+          "link": null,
+          "source_text": "About four working days, because we need to store each highlight separately with its own identifier and timestamp.",
+          "support": 0.8
+        },
+        {
+          "start": "00:01:15.000",
+          "end": "00:01:23.000",
+          "text": "Highlight merging must be fixed before release.",
+          "link": null,
+          "source_text": "Alright, the decision is that highlight merging must be fixed before release.",
+          "support": 1.0
+        }
+      ],
+      "topics": [
+        "release planning",
+        "offline mode",
+        "crash on older phones",
+        "highlight syncing",
+        "data loss",
+        "highlight merging fix"
+      ],
+      "rejected_points": [],
+      "stats": {
+        "words_in": 435,
+        "words_out": 140,
+        "compression_ratio": 0.3218,
+        "latency_ms": 52976.7,
+        "chunks": 1,
+        "llm_calls": 2,
+        "candidate_points": 8,
+        "rejected_count": 0,
+        "selection_fallback": false,
+        "input_tokens": 1097,
+        "output_tokens": 402
+      }
+    }
+  },
+  "youtube_paste_repotting.txt": {
+    "extractive": {
+      "method": "extractive",
+      "timing": "source timestamps",
+      "segments": 7,
+      "key_points": [
+        {
+          "start": "00:00:00.000",
+          "end": null,
+          "text": "welcome back to the channel today we are repotting a root bound houseplant you can tell it is root bound when roots circle the bottom or poke out of the drainage holes",
+          "link": null
+        },
+        {
+          "start": "00:00:19.000",
+          "end": null,
+          "text": "choose a new pot that is only about two to five centimetres wider than the old one",
+          "link": null
+        },
+        {
+          "start": "00:00:31.000",
+          "end": null,
+          "text": "a pot that is too big holds extra water and that can rot the roots water the plant the day before so the root ball slides out without tearing",
+          "link": null
+        },
+        {
+          "start": "00:00:53.000",
+          "end": null,
+          "text": "gently loosen the outer roots with your fingers and trim any that are black or mushy",
+          "link": null
+        },
+        {
+          "start": "00:01:06.000",
+          "end": null,
+          "text": "put fresh potting mix in the bottom then set the plant at the same depth as before",
+          "link": null
+        },
+        {
+          "start": "00:01:18.000",
+          "end": null,
+          "text": "fill around the sides and press lightly but do not pack the soil hard water thoroughly until it drains and then empty the saucer",
+          "link": null
+        },
+        {
+          "start": "00:01:39.000",
+          "end": null,
+          "text": "expect a little drooping for a week and hold off on fertiliser for about a month",
+          "link": null
+        }
+      ],
+      "topics": [
+        {
+          "topic": "root bound",
+          "mentions": 2,
+          "first_mention": "00:00:00.000",
+          "link": null
+        },
+        {
+          "topic": "water",
+          "mentions": 3,
+          "first_mention": "00:00:31.000",
+          "link": null
+        },
+        {
+          "topic": "roots",
+          "mentions": 3,
+          "first_mention": "00:00:00.000",
+          "link": null
+        },
+        {
+          "topic": "bottom",
+          "mentions": 2,
+          "first_mention": "00:00:00.000",
+          "link": null
+        },
+        {
+          "topic": "pot",
+          "mentions": 2,
+          "first_mention": "00:00:19.000",
+          "link": null
+        },
+        {
+          "topic": "plant",
+          "mentions": 2,
+          "first_mention": "00:00:31.000",
+          "link": null
+        }
+      ],
+      "stats": {
+        "words_in": 151,
+        "words_out": 151,
+        "compression_ratio": 1.0,
+        "latency_ms": 1.3
+      }
+    },
+    "llm": {
+      "method": "llm:qwen3:4b",
+      "timing": "source timestamps",
+      "summary": "To prevent root rot, repot a root-bound houseplant by selecting a pot 2-5 cm wider than the current one, ensuring proper drainage. Gently loosen and trim damaged roots, then place the plant in fresh potting mix at the same depth. Fill around the roots without compacting soil, water thoroughly, and allow a week of drooping before resuming fertilization.",
+      "key_points": [
+        {
+          "start": "00:00:00.000",
+          "end": null,
+          "text": "You can tell a houseplant is root bound when roots circle the bottom or poke out of the drainage holes.",
+          "link": null,
+          "source_text": "welcome back to the channel today we are repotting a root bound houseplant you can tell it is root bound when roots circle the bottom or poke out of the drainage holes",
+          "support": 1.0
+        },
+        {
+          "start": "00:00:19.000",
+          "end": null,
+          "text": "Choose a new pot that is only about two to five centimetres wider than the old one.",
+          "link": null,
+          "source_text": "choose a new pot that is only about two to five centimetres wider than the old one",
+          "support": 1.0
+        },
+        {
+          "start": "00:00:31.000",
+          "end": null,
+          "text": "A pot that is too big holds extra water, which can rot the roots; water the plant the day before so the root ball slides out without tearing.",
+          "link": null,
+          "source_text": "a pot that is too big holds extra water and that can rot the roots water the plant the day before so the root ball slides out without tearing",
+          "support": 1.0
+        },
+        {
+          "start": "00:00:53.000",
+          "end": null,
+          "text": "Gently loosen the outer roots with your fingers and trim any that are black or mushy.",
+          "link": null,
+          "source_text": "gently loosen the outer roots with your fingers and trim any that are black or mushy",
+          "support": 1.0
+        },
+        {
+          "start": "00:01:06.000",
+          "end": null,
+          "text": "Put fresh potting mix in the bottom then set the plant at the same depth as before.",
+          "link": null,
+          "source_text": "put fresh potting mix in the bottom then set the plant at the same depth as before",
+          "support": 1.0
+        },
+        {
+          "start": "00:01:18.000",
+          "end": null,
+          "text": "Fill around the sides and press lightly but do not pack the soil hard; water thoroughly until it drains and then empty the saucer.",
+          "link": null,
+          "source_text": "fill around the sides and press lightly but do not pack the soil hard water thoroughly until it drains and then empty the saucer",
+          "support": 1.0
+        },
+        {
+          "start": "00:01:39.000",
+          "end": null,
+          "text": "Expect a little drooping for a week and hold off on fertiliser for about a month.",
+          "link": null,
+          "source_text": "expect a little drooping for a week and hold off on fertiliser for about a month",
+          "support": 1.0
+        }
+      ],
+      "topics": [
+        "Root-bound plants",
+        "Pot selection",
+        "Drainage",
+        "Root trimming",
+        "Soil placement",
+        "Watering after repotting"
+      ],
+      "rejected_points": [],
+      "stats": {
+        "words_in": 151,
+        "words_out": 196,
+        "compression_ratio": 1.298,
+        "latency_ms": 56627.7,
+        "chunks": 1,
+        "llm_calls": 2,
+        "candidate_points": 7,
+        "rejected_count": 0,
+        "selection_fallback": false,
+        "input_tokens": 617,
+        "output_tokens": 455
+      }
+    }
+  }
+}

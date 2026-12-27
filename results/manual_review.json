@@ -1,0 +1,9 @@
+{
+  "note": "Project author read the run-1 LLM summaries in outputs.json against the source transcripts. Wording is not checked automatically.",
+  "summary_errors": [
+    {"file": "talk_checkout_performance.vtt", "claim": "the joined query and composite index reduced the load time to 210 milliseconds", "source_says": "The final 95th percentile load time was 520 ms; 210 ms was the time taken by the PDF preview and analytics event before they moved to a background queue.", "severity": "wrong number"},
+    {"file": "talk_checkout_performance.vtt", "claim": "this fix resolved issues with old prices being charged and a caching problem under load", "source_says": "Old prices were caused by later caching and fixed by reading price fresh; the cache stampede was fixed separately.", "severity": "wrong cause"},
+    {"file": "meeting_release_planning.srt", "claim": "highlight merging requires addressing the loading of entire books into memory", "source_says": "The memory problem is a separate crash on low-memory phones.", "severity": "two topics merged"},
+    {"file": "youtube_paste_repotting.txt", "claim": "none found in the summary; key point 3 says a too-big pot causes the root ball to slide out without tearing", "source_says": "Watering the day before lets the root ball slide out.", "severity": "wrong cause in a key point"}
+  ]
+}

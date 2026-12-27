@@ -1,0 +1,225 @@
+{
+  "generated_utc": "2026-12-27T10:02:24+00:00",
+  "model": "qwen3:4b",
+  "num_ctx": 4096,
+  "python": "3.11.18",
+  "logical_cpus": 16,
+  "tolerance_seconds": 20,
+  "note": "Samples and labels were written by the project author. Shared development machine; other work may have been running.",
+  "files": [
+    {
+      "file": "talk_checkout_performance.vtt",
+      "cues": 161,
+      "words": 1228,
+      "duration_seconds": 786,
+      "key_point_limit": 8,
+      "extractive": {
+        "median_latency_ms": 22.3,
+        "key_points": 8,
+        "key_point_compression_ratio": 0.1327,
+        "coverage": {
+          "labels": 8,
+          "covered_by_text": 4,
+          "covered_by_time": 4,
+          "covered_by_both": 3,
+          "missed_by_text": [
+            "Composite index fixed the slow discount lookup",
+            "Caching price caused customers to see stale prices",
+            "Cache stampede when popular entries expired",
+            "PDF and analytics moved to a background job queue"
+          ]
+        }
+      },
+      "llm": [
+        {
+          "latency_ms": 60287.3,
+          "chunks": 2,
+          "llm_calls": 3,
+          "input_tokens": 2480,
+          "output_tokens": 494,
+          "key_points": 8,
+          "candidate_points": 8,
+          "rejected_timestamps": 0,
+          "timestamp_validity": 1.0,
+          "points_with_low_support": 0,
+          "selection_fallback": false,
+          "key_point_compression_ratio": 0.114,
+          "total_compression_ratio": 0.1669,
+          "coverage": {
+            "labels": 8,
+            "covered_by_text": 1,
+            "covered_by_time": 1,
+            "covered_by_both": 1,
+            "missed_by_text": [
+              "Tracing showed the payment service was not the bottleneck",
+              "N plus one queries in the cart template",
+              "Joined query cut queries from 62 to 4",
+              "Composite index fixed the slow discount lookup",
+              "Caching price caused customers to see stale prices",
+              "Cache stampede when popular entries expired",
+              "p95 load time fell from 4.1 s to 520 ms"
+            ]
+          }
+        },
+        {
+          "latency_ms": 64141.2,
+          "chunks": 2,
+          "llm_calls": 3,
+          "input_tokens": 2480,
+          "output_tokens": 494,
+          "key_points": 8,
+          "candidate_points": 8,
+          "rejected_timestamps": 0,
+          "timestamp_validity": 1.0,
+          "points_with_low_support": 0,
+          "selection_fallback": false,
+          "key_point_compression_ratio": 0.114,
+          "total_compression_ratio": 0.1694,
+          "coverage": {
+            "labels": 8,
+            "covered_by_text": 1,
+            "covered_by_time": 1,
+            "covered_by_both": 1,
+            "missed_by_text": [
+              "Tracing showed the payment service was not the bottleneck",
+              "N plus one queries in the cart template",
+              "Joined query cut queries from 62 to 4",
+              "Composite index fixed the slow discount lookup",
+              "Caching price caused customers to see stale prices",
+              "Cache stampede when popular entries expired",
+              "p95 load time fell from 4.1 s to 520 ms"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "file": "meeting_release_planning.srt",
+      "cues": 59,
+      "words": 435,
+      "duration_seconds": 254,
+      "key_point_limit": 8,
+      "extractive": {
+        "median_latency_ms": 7.5,
+        "key_points": 8,
+        "key_point_compression_ratio": 0.2782,
+        "coverage": {
+          "labels": 7,
+          "covered_by_text": 4,
+          "covered_by_time": 6,
+          "covered_by_both": 2,
+          "missed_by_text": [
+            "Loading one chapter at a time cut memory from 600 MB to 90 MB",
+            "Release date moves to the 22nd pending marketing",
+            "Offline mode ships as opt-in"
+          ]
+        }
+      },
+      "llm": [
+        {
+          "latency_ms": 50568.4,
+          "chunks": 1,
+          "llm_calls": 2,
+          "input_tokens": 1166,
+          "output_tokens": 391,
+          "key_points": 8,
+          "candidate_points": 8,
+          "rejected_timestamps": 0,
+          "timestamp_validity": 1.0,
+          "points_with_low_support": 0,
+          "selection_fallback": false,
+          "key_point_compression_ratio": 0.1402,
+          "total_compression_ratio": 0.2989,
+          "coverage": {
+            "labels": 7,
+            "covered_by_text": 2,
+            "covered_by_time": 2,
+            "covered_by_both": 1,
+            "missed_by_text": [
+              "Decision: highlight merging fixed before release, Priya by Thursday",
+              "Loading one chapter at a time cut memory from 600 MB to 90 MB",
+              "Marco verifies the fix on a physical phone by Monday",
+              "Release date moves to the 22nd pending marketing",
+              "Offline mode ships as opt-in"
+            ]
+          }
+        },
+        {
+          "latency_ms": 53560.8,
+          "chunks": 1,
+          "llm_calls": 2,
+          "input_tokens": 1166,
+          "output_tokens": 392,
+          "key_points": 8,
+          "candidate_points": 8,
+          "rejected_timestamps": 0,
+          "timestamp_validity": 1.0,
+          "points_with_low_support": 0,
+          "selection_fallback": false,
+          "key_point_compression_ratio": 0.1402,
+          "total_compression_ratio": 0.3011,
+          "coverage": {
+            "labels": 7,
+            "covered_by_text": 2,
+            "covered_by_time": 2,
+            "covered_by_both": 1,
+            "missed_by_text": [
+              "Decision: highlight merging fixed before release, Priya by Thursday",
+              "Loading one chapter at a time cut memory from 600 MB to 90 MB",
+              "Marco verifies the fix on a physical phone by Monday",
+              "Release date moves to the 22nd pending marketing",
+              "Offline mode ships as opt-in"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "file": "youtube_paste_repotting.txt",
+      "cues": 10,
+      "words": 151,
+      "duration_seconds": 99,
+      "key_point_limit": 8,
+      "extractive": {
+        "median_latency_ms": 1.3,
+        "key_points": 7,
+        "key_point_compression_ratio": 1.0,
+        "coverage": null
+      },
+      "llm": [
+        {
+          "latency_ms": 54545.8,
+          "chunks": 1,
+          "llm_calls": 2,
+          "input_tokens": 709,
+          "output_tokens": 443,
+          "key_points": 7,
+          "candidate_points": 7,
+          "rejected_timestamps": 0,
+          "timestamp_validity": 1.0,
+          "points_with_low_support": 0,
+          "selection_fallback": false,
+          "key_point_compression_ratio": 1.0,
+          "total_compression_ratio": 1.298,
+          "coverage": null
+        },
+        {
+          "latency_ms": 60372.3,
+          "chunks": 1,
+          "llm_calls": 2,
+          "input_tokens": 709,
+          "output_tokens": 448,
+          "key_points": 7,
+          "candidate_points": 7,
+          "rejected_timestamps": 0,
+          "timestamp_validity": 1.0,
+          "points_with_low_support": 0,
+          "selection_fallback": false,
+          "key_point_compression_ratio": 1.0,
+          "total_compression_ratio": 1.3046,
+          "coverage": null
+        }
+      ]
+    }
+  ]
+}
