@@ -1,0 +1,3 @@
+# The parser, extractive summary, CLI and Ollama client use only the standard
+# library. Streamlit is for the demo UI.
+streamlit==1.69.0
